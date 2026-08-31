@@ -1,4 +1,4 @@
-# stock-score
+# earning-skill
 
 一手资料驱动的 A/H 股财报精读。
 
