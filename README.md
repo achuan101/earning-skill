@@ -1,114 +1,116 @@
 # earning-skill
 
-一手资料驱动的 A/H 股财报精读。
+[中文](README_CN.md) | English
 
-把巴菲特式「只读一手财报」接到可调用的官方年报/中报与行情接口上，产出**带具体交易日期**的估值判断，而不是二手研报摘要。
+Primary-source-driven in-depth financial report analysis for A-shares and H-shares (Mainland China & Hong Kong markets).
 
-输入 `公司名 + 报告期`，例如：`腾讯 2025年报`、`贵州茅台 最新中报`。Agent 从官方财报原文取数、从行情快照取收盘价，再写成可复核的精读报告。
+This project integrates the Warren Buffett philosophy of "only reading primary financial reports" with callable official annual/mid-year report APIs and stock market quote APIs. It produces valuation judgments **anchored to specific trading dates**, rather than relying on second-hand sell-side research summaries.
 
-> 「我从不看卖方研报，只读原始财报。」—— 李录
+By inputting `Company Name + Reporting Period` (e.g., `Tencent 2025 Annual Report`, `Kweichow Moutai Latest Mid-Year Report`), the Agent extracts data directly from the official financial report texts and closing prices from market snapshots, synthesizing them into an auditable, in-depth research report.
+
+> "I never read sell-side research reports. I only read primary financial reports." — Li Lu
 >
-> 「我每天读 500 页。知识就是这样积累的，像复利一样。」—— 巴菲特
+> "I read 500 pages like this every day. That's how knowledge builds up, like compound interest." — Warren Buffett
 
-## 与 AI Berkshire 的关系
+## Relationship with AI Berkshire
 
-本仓库**参考并改编**了 [xbtlin/ai-berkshire](https://github.com/xbtlin/ai-berkshire) 的财报分析 skill（`/earnings-review`、`/earnings-team`），不是全量 fork。
+This repository is **inspired by and adapted from** the financial report analysis skills (`/earnings-review`, `/earnings-team`) of [xbtlin/ai-berkshire](https://github.com/xbtlin/ai-berkshire). It is not a full fork.
 
-只移植了财报精读两条线。行业筛选、持仓管理、买入 checklist 等不在本仓库。
+It only ports the in-depth financial reading workflows. Industry screening, portfolio management, and buy checklists are not included in this repository.
 
-| 维度 | AI Berkshire | 本项目 |
-|------|--------------|--------|
-| 资料来源 | IR / EDGAR / 披露易 / 巨潮，Agent 自己抓 | [agentladle-mcp](https://github.com/achuan101/agentladle-mcp) 拉官方年报/中报原文 |
-| 行情与估值 | 多源网页 + 本地验算脚本 | [a-market-tx-mcp](https://github.com/achuan101/a-market-tx-mcp) 的 `tencent_quote`，强制写「截至 YYYY-MM-DD 收盘」 |
-| 覆盖范围 | 美 / 港 / A / 台，含季报、电话会 | **仅 A 股、港股；仅年报与中报** |
-| 验算 | `financial_rigor.py`、`report_audit.py` | 无本地脚本；skill 内核对 MCP 出处 |
-| 入口 | Claude Code commands / Codex skills | `.agents/skills/` 下的 Agent skill |
+| Dimension | AI Berkshire | This Project |
+|-----------|--------------|--------------|
+| Data Sources | IR / EDGAR / HKEX / Juchao, Agent scrapes by itself | [agentladle-mcp](https://github.com/achuan101/agentladle-mcp) fetches official annual/mid-year reports |
+| Quotes & Valuation | Multi-source web + Local verification scripts | `tencent_quote` from [a-market-tx-mcp](https://github.com/achuan101/a-market-tx-mcp), strictly outputting "As of YYYY-MM-DD close" |
+| Coverage | US / HK / A / TW, including Q-reports & earnings calls | **Only A-shares & H-shares; Only Annual & Mid-Year reports** |
+| Verification | `financial_rigor.py`, `report_audit.py` | No local scripts; Verification against MCP sources within the skill |
+| Entry Point | Claude Code commands / Codex skills | Agent skills under `.agents/skills/` |
 
-## 整体架构
+## Architecture Overview
 
-```
-用户：公司名 + 报告期
+```text
+User: Company Name + Reporting Period
         │
         ▼
-  earnings-review 或 earnings-team
+  earnings-review or earnings-team
         │
-        ├─ agentladle（财报）
+        ├─ agentladle (Financial Reports)
         │     searchCompanyInfo
         │     financialKeywordSearch
         │     getFinancialReportPages
         │
-        └─ a-market-mcp（行情）
-              tencent_quote  ← 必须取出交易日期
+        └─ a-market-mcp (Market Quotes)
+              tencent_quote  ← Must extract trading date
         │
         ▼
-  reports/{公司名}/
+  reports/{Company Name}/
 ```
 
-三条纪律：
+Three Core Rules:
 
-1. **核心数字必须来自 MCP 原文**，并在报告中注明出处。
-2. **股价 / 市值 / PE 必须写「截至 YYYY-MM-DD 收盘」**，禁止「实时」「当前」。
-3. **MCP 拿不到的东西必须留白**（电话会、美股季报等），禁止编造。
+1. **Core figures must come from original MCP sources**, with citations provided in the report.
+2. **Stock price / Market Cap / PE must be labeled "As of YYYY-MM-DD close"**, prohibiting vague terms like "real-time" or "current".
+3. **If MCP cannot fetch it, leave it blank** (e.g., earnings calls, US stock quarterlies). Fabricating data is strictly prohibited.
 
-## 两个 Skill
+## Two Skills
 
-| Skill | 路径 | 何时用 | 产出 |
-|-------|------|--------|------|
-| `earnings-review` | [`.agents/skills/earnings-review/`](.agents/skills/earnings-review/SKILL.md) | 快速过一期财报 | 单份精读报告 |
-| `earnings-team` | [`.agents/skills/earnings-team/`](.agents/skills/earnings-team/SKILL.md) | 重要公司、要深度和成文 | 四大师分报告 + 研究底稿 + 读者评审 + 公众号定稿 |
+| Skill | Path | When to Use | Output |
+|-------|------|-------------|--------|
+| `earnings-review` | [`.agents/skills/earnings-review/`](.agents/skills/earnings-review/SKILL.md) | Quick overview of a financial report | Single in-depth report |
+| `earnings-team` | [`.agents/skills/earnings-team/`](.agents/skills/earnings-team/SKILL.md) | Important companies requiring deep, structured analysis | 4 Master Sub-reports + Draft + Reader Review + Final Published Article |
 
-`earnings-team` 分三阶段：
+`earnings-team` consists of three stages:
 
-1. **研究**：段永平看生意本质、巴菲特审财务质量、芒格读竞争变化、李录猎风险信号（四路并行）。
-2. **合成**：Team Lead 综合四个视角，找共识与矛盾，写出研究底稿。
-3. **发布**：编辑改写成公众号文章，读者评审挑毛病，Team Lead 定稿。
+1. **Research**: Duan Yongping looks at business fundamentals, Buffett audits financial quality, Munger observes competitive shifts, Li Lu hunts for risk signals (four parallel tracks).
+2. **Synthesis**: A Team Lead consolidates the four perspectives, identifies consensus and contradictions, and writes the research draft.
+3. **Publishing**: An editor rewrites it into a public article format, a simulated reader reviews it for flaws, and the Team Lead finalizes it.
 
-分析步骤、表格模板和准出规则见各自 `SKILL.md`，README 不复述全文。
+For detailed analysis steps, table templates, and exit criteria, refer to the respective `SKILL.md`.
 
-## 依赖
+## Dependencies
 
-本仓库**不托管数据服务**。跑 skill 之前，客户端必须能调到下面两个 MCP。
+This repository **does not host data services**. Before running the skills, the client must be able to call the following two MCP servers.
 
-### 1. 财报：[agentladle-mcp](https://github.com/achuan101/agentladle-mcp)
+### 1. Financial Reports: [agentladle-mcp](https://github.com/achuan101/agentladle-mcp)
 
-云端 HTTP MCP。覆盖沪深 A 股与港股上市公司**近三年年报及最新中报**，小时级同步。
+A Cloud HTTP MCP. It covers A-shares (Shanghai/Shenzhen) and H-shares (Hong Kong) **annual reports from the past three years and the latest mid-year reports**, with hourly syncing.
 
-| 工具 | 用途 |
-|------|------|
-| `searchCompanyInfo` | 按公司名或代码定位 `stockCode`、`market` |
-| `financialKeywordSearch` | 在年报/中报全文中检索关键财务段落 |
-| `getFinancialReportPages` | 按页提取官方文本（MD&A、附注等） |
+| Tool | Purpose |
+|------|---------|
+| `searchCompanyInfo` | Locate `stockCode` and `market` by company name or code |
+| `financialKeywordSearch` | Search for key financial paragraphs within full reports |
+| `getFinancialReportPages` | Extract official text page by page (MD&A, footnotes, etc.) |
 
-需要到 [agentladle.com](https://agentladle.com/register) 申请 API Key。无需本地安装数据服务。
+You need to apply for an API Key at [agentladle.com](https://agentladle.com/register). No local data service installation is required.
 
-### 2. 行情：[a-market-tx-mcp](https://github.com/achuan101/a-market-tx-mcp)
+### 2. Market Quotes: [a-market-tx-mcp](https://github.com/achuan101/a-market-tx-mcp)
 
-本地 Python MCP，走腾讯 / 新浪接口。精读链路实际用的是 `tencent_quote`。
+A Local Python MCP that routes to Tencent/Sina APIs. The in-depth reading workflow strictly relies on `tencent_quote`.
 
-| 工具 | 用途 |
-|------|------|
-| `tencent_quote` | 行情快照（收盘价、市值等）；**必须从返回中提取交易日期** |
-| `tencent_kline` | 历史 K 线（本 skill 不强制） |
-| `sina_stock_search` | 按关键词搜代码（本 skill 不强制） |
+| Tool | Purpose |
+|------|---------|
+| `tencent_quote` | Market snapshots (closing price, market cap, etc.); **Trading date must be extracted from the response** |
+| `tencent_kline` | Historical K-lines (Not mandatory for this skill) |
+| `sina_stock_search` | Search stock codes by keywords (Not mandatory for this skill) |
 
 ```bash
 pip install mcp requests
 ```
 
-将仓库克隆到本地后，用 `python` 启动其中的 `server.py`。
+After cloning the repository locally, run `server.py` using Python.
 
-### 服务器名对照
+### Server Name Mapping
 
-Skill 正文按下列名字调用 MCP。上游 README 的示例名可能不同，配错会导致工具调不到。
+The skills call MCPs using specific names. If your upstream README examples differ, configure them exactly as follows to avoid failures:
 
-| 数据源 | Skill 调用名（请按这个配） | 上游 README 示例名 |
-|--------|----------------------------|--------------------|
-| 财报 | `agentladle` | `agentladle-mcp` |
-| 行情 | `a-market-mcp` | `a-market-mcp` |
+| Data Source | Skill Calling Name (Use this) | Upstream README Example Name |
+|-------------|-------------------------------|------------------------------|
+| Financial Reports | `agentladle` | `agentladle-mcp` |
+| Market Quotes | `a-market-mcp` | `a-market-mcp` |
 
-### 通用 MCP 配置（Claude / Cursor 等）
+### General MCP Configuration (Claude / Cursor, etc.)
 
-把下面合并进客户端的 `mcpServers`。把 `YOUR_API_KEY_HERE` 和 `<a-market-tx-mcp 绝对路径>` 换成自己的值。
+Merge the following into your client's `mcpServers` configuration. Replace `YOUR_API_KEY_HERE` and `<Absolute path to a-market-tx-mcp>` with your actual values.
 
 ```json
 {
@@ -122,17 +124,17 @@ Skill 正文按下列名字调用 MCP。上游 README 的示例名可能不同�
     },
     "a-market-mcp": {
       "command": "python",
-      "args": ["<a-market-tx-mcp 绝对路径>/server.py"]
+      "args": ["<Absolute path to a-market-tx-mcp>/server.py"]
     }
   }
 }
 ```
 
-Windows 上 `args` 可用反斜杠路径，例如 `"C:\\path\\to\\a-market-tx-mcp\\server.py"`。
+On Windows, use escaped backslashes for `args`, e.g., `"C:\\path\\to\\a-market-tx-mcp\\server.py"`.
 
 ### Grok
 
-本仓库的 skill 放在 `.agents/skills/`，Grok 会自动发现。MCP 写在 `~/.grok/config.toml`（或项目 `.grok/config.toml`）：
+The skills in this repo are located under `.agents/skills/` and will be automatically discovered by Grok. Configure MCPs in `~/.grok/config.toml` (or project `.grok/config.toml`):
 
 ```toml
 [mcp_servers.agentladle]
@@ -141,69 +143,69 @@ headers = { Authorization = "Bearer YOUR_API_KEY_HERE" }
 
 [mcp_servers.a-market-mcp]
 command = "python"
-args = ["<a-market-tx-mcp 绝对路径>/server.py"]
+args = ["<Absolute path to a-market-tx-mcp>/server.py"]
 ```
 
-配好后用 `grok mcp doctor` 确认两个服务器都能连上。
+After configuring, run `grok mcp doctor` to ensure both servers are connected.
 
-## 快速开始
+## Quick Start
 
-1. 克隆本仓库，用支持 skill 的 Agent 客户端打开该目录。
-2. 按上一节配置两个 MCP。先确认 `searchCompanyInfo` 和 `tencent_quote` 能通。
-3. 调用 skill，例如：
-   - `earnings-review 腾讯 2025年报`
-   - `earnings-team 贵州茅台 最新中报`
-4. 到 `reports/` 查看产出。
+1. Clone this repository and open the directory with a skill-supported Agent client.
+2. Configure the two MCPs as described above. Verify that `searchCompanyInfo` and `tencent_quote` are working.
+3. Call the skill, for example:
+   - `earnings-review Tencent 2025 Annual Report`
+   - `earnings-team Kweichow Moutai Latest Mid-Year Report`
+4. Check the `reports/` directory for outputs.
 
-深度精读 token 消耗较高。建议先用 `earnings-review` 打通数据链路，再对重点公司跑 `earnings-team`。
+*Note: In-depth reading consumes a significant amount of tokens. It is recommended to use `earnings-review` to test the data pipeline first before running `earnings-team` on key companies.*
 
-## 输出物
+## Outputs
 
-`earnings-team` 约定目录：
+`earnings-team` expected directory structure:
 
+```text
+reports/{Company Name}/
+├── {Company Name}-earnings-{Period}.md              # Final published article
+├── {Company Name}-earnings-{Period}-Draft.md        # Initial consolidated draft
+├── {Company Name}-{Period}-DuanYongping.md          # Duan Yongping perspective
+├── {Company Name}-{Period}-Buffett.md               # Buffett perspective
+├── {Company Name}-{Period}-Munger.md                # Munger perspective
+├── {Company Name}-{Period}-LiLu.md                  # Li Lu perspective
+└── {Company Name}-{Period}-ReaderReview.md          # Simulated reader review
 ```
-reports/{公司名}/
-├── {公司名}-earnings-{期间}.md              # 最终公众号文章（定稿）
-├── {公司名}-earnings-{期间}-研究底稿.md     # 四大师合成初稿
-├── {公司名}-{期间}-段永平视角.md
-├── {公司名}-{期间}-巴菲特视角.md
-├── {公司名}-{期间}-芒格视角.md
-├── {公司名}-{期间}-李录视角.md
-└── {公司名}-{期间}-读者评审.md
-```
 
-`earnings-review` 写单份精读报告，文件名形如 `{公司名}-earnings-{期间}.md`。
+`earnings-review` generates a single report named `{Company Name}-earnings-{Period}.md`.
 
-仓库里有一份已跑通的样例：[沐曦股份 2026 年中报](reports/沐曦股份/沐曦股份-earnings-2026h2.md)。它展示了这条链路实际会长成什么样：
+There is an executed sample in the repository: [MetaX 2026 Mid-Year Report](reports/沐曦股份/沐曦股份-earnings-2026h2.md). It demonstrates what the output actually looks like:
 
-- 数据基准写明一手中报；行情写明「截至 2026-08-31 收盘」。
-- 四大师矩阵并存：生意改善、财务审慎、估值昂贵，而不是单一叙事。
-- 结论给出超/符/低预期，以及对持有者 / 未持有者的操作方向。
+- Data baselines explicitly cite primary reports; quotes state "As of 2026-08-31 close".
+- The 4-Master matrix coexists: Business improvement, financial prudence, expensive valuation (avoiding single narratives).
+- The conclusion provides whether it beat/met/missed expectations, along with actionable directions for holders and non-holders.
 
-样例中的价格和判断会过期，只作流程与文风参考。
+*Disclaimer: Prices and judgments in the sample will become outdated; they are for workflow and writing style reference only.*
 
-## 能力边界
+## Limitations
 
-当前依赖 MCP 数据范围，**不支持**：
+Currently constrained by MCP data coverage, this project **DOES NOT SUPPORT**:
 
-- 美股、台股
-- 季报（Q1 / Q3）
-- 业绩电话会、投资者日材料
-- 非上市主体
-- 行业筛选、组合管理、买入 checklist（见 [ai-berkshire](https://github.com/xbtlin/ai-berkshire)）
+- US Stocks, Taiwan Stocks
+- Quarterly Reports (Q1 / Q3)
+- Earnings Calls, Investor Day presentations
+- Non-listed entities
+- Industry screening, portfolio management, buy checklists (Refer to [ai-berkshire](https://github.com/xbtlin/ai-berkshire))
 
-AgentLadle 提供近三年年报 + 最新中报。更早的历史对比若拉不到原文，应在报告里留白，不要用二手摘要填洞。
+AgentLadle provides annual reports for the past 3 years + the latest mid-year reports. For earlier historical comparisons where primary texts cannot be fetched, reports should leave blanks rather than filling gaps with second-hand summaries.
 
-## 免责声明
+## Disclaimer
 
-本项目仅供学习与研究，不构成任何投资建议。样例报告中的价格、估值和操作结论会随行情与新披露失效。投资有风险，决策需谨慎，请自行完成尽职调查（DYOR）。
+This project is for learning and research purposes only and does not constitute financial or investment advice. Prices, valuations, and actionable conclusions in sample reports will become invalid as markets change and new data is disclosed. Investing carries risks; decision-making requires caution. Please Do Your Own Research (DYOR).
 
-## 致谢
+## Acknowledgements
 
-- 财报精读方法论：[xbtlin/ai-berkshire](https://github.com/xbtlin/ai-berkshire)
-- 财报数据：[achuan101/agentladle-mcp](https://github.com/achuan101/agentladle-mcp)
-- 市场数据：[achuan101/a-market-tx-mcp](https://github.com/achuan101/a-market-tx-mcp)
+- Financial analysis methodology: [xbtlin/ai-berkshire](https://github.com/xbtlin/ai-berkshire)
+- Financial Report Data: [achuan101/agentladle-mcp](https://github.com/achuan101/agentladle-mcp)
+- Market Quote Data: [achuan101/a-market-tx-mcp](https://github.com/achuan101/a-market-tx-mcp)
 
 ## License
 
-本仓库暂未指定开源许可证。
+No open-source license has been specified for this repository yet.
